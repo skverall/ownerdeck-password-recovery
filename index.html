@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reset OwnerDeck password</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f7f9;
+        --panel: #ffffff;
+        --text: #111827;
+        --muted: #5b6472;
+        --border: #d7dce3;
+        --accent: #0f766e;
+        --accent-dark: #0b5f59;
+        --error: #b91c1c;
+        --success: #047857;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101418;
+          --panel: #171d23;
+          --text: #f3f4f6;
+          --muted: #a7b0bc;
+          --border: #2b3540;
+          --accent: #2dd4bf;
+          --accent-dark: #14b8a6;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      main {
+        width: min(100%, 440px);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--panel);
+        padding: 28px;
+        box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+      }
+
+      .brand {
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: var(--accent);
+        color: white;
+        font-weight: 700;
+        margin-bottom: 18px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 24px;
+        line-height: 1.2;
+        letter-spacing: 0;
+      }
+
+      p {
+        margin: 0 0 22px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      label {
+        display: block;
+        margin: 16px 0 6px;
+        font-weight: 600;
+      }
+
+      input {
+        width: 100%;
+        min-height: 46px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0 12px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+      }
+
+      button {
+        width: 100%;
+        min-height: 46px;
+        margin-top: 20px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--accent);
+        color: white;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        cursor: wait;
+        opacity: 0.7;
+      }
+
+      .message {
+        min-height: 22px;
+        margin-top: 14px;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+
+      .error {
+        color: var(--error);
+      }
+
+      .success {
+        color: var(--success);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand" aria-hidden="true">OD</div>
+      <h1>Reset your OwnerDeck password</h1>
+      <p>Enter a new password for your account. After this, open OwnerDeck and sign in again.</p>
+
+      <form id="recovery-form">
+        <label for="password">New password</label>
+        <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required />
+
+        <label for="confirm">Confirm password</label>
+        <input id="confirm" name="confirm" type="password" minlength="8" autocomplete="new-password" required />
+
+        <button id="submit" type="submit">Update password</button>
+        <div id="message" class="message" role="status" aria-live="polite"></div>
+      </form>
+    </main>
+
+    <script>
+      const endpoint = "https://fra.cloud.appwrite.io/v1";
+      const projectId = "6a1d58f0000983665e32";
+      const params = new URLSearchParams(window.location.search);
+      const userId = params.get("userId");
+      const secret = params.get("secret");
+      const form = document.getElementById("recovery-form");
+      const message = document.getElementById("message");
+      const submit = document.getElementById("submit");
+
+      function show(text, type) {
+        message.textContent = text;
+        message.className = "message " + type;
+      }
+
+      if (!userId || !secret) {
+        show("This reset link is missing its recovery code. Please request a new password reset email from OwnerDeck.", "error");
+        submit.disabled = true;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const password = document.getElementById("password").value;
+        const confirm = document.getElementById("confirm").value;
+
+        if (password !== confirm) {
+          show("Passwords do not match.", "error");
+          return;
+        }
+
+        submit.disabled = true;
+        show("Updating password...", "");
+
+        try {
+          const response = await fetch(endpoint + "/account/recovery", {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Appwrite-Project": projectId,
+            },
+            body: JSON.stringify({ userId, secret, password }),
+          });
+          const payload = await response.json().catch(() => ({}));
+
+          if (!response.ok) {
+            throw new Error(payload.message || "Could not update password.");
+          }
+
+          show("Password updated. You can close this page and sign in to OwnerDeck.", "success");
+          form.reset();
+        } catch (error) {
+          show(error.message || "Could not update password. Please request a new reset email.", "error");
+          submit.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
